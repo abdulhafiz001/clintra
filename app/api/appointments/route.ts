@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/api/rate-limit";
 import { forbidden, serverError, unauthorized, validationError } from "@/lib/api/responses";
 import { logScopeActivity } from "@/lib/activity/logActivity";
+import { validateAppointmentSlot } from "@/lib/appointments/slot-service";
+import { addMinutes, parseCalendarDate } from "@/lib/appointments/slot-time";
 import { getApiScope, scopeFilter } from "@/lib/auth/api";
 import { appointmentSchema } from "@/lib/validations/dashboard";
 import { Appointment } from "@/models/Appointment";
@@ -22,7 +24,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "appointment-create", 40, 60_000);
+    const limited = await rateLimit(request, "appointment-create", 40, 60_000);
     if (limited) return limited;
 
     const scope = await getApiScope();
@@ -43,7 +45,23 @@ export async function POST(request: Request) {
       }
     }
 
-    const baseDate = new Date(parsed.data.appointmentDate);
+    const baseDate = parseCalendarDate(parsed.data.appointmentDate);
+    if (!baseDate) return validationError("Enter a valid appointment date.");
+
+    const doctorRecord = await Doctor.findById(doctorId).select("appointmentDuration").lean<{ appointmentDuration?: number }>();
+    if (!doctorRecord) return validationError("Doctor not found.");
+
+    const endTime = addMinutes(fields.startTime, doctorRecord.appointmentDuration ?? 30);
+    if (!endTime) return validationError("Enter a valid appointment time.");
+
+    const baseSlot = await validateAppointmentSlot({
+      doctorId,
+      date: baseDate,
+      startTime: fields.startTime,
+      endTime,
+    });
+    if (!baseSlot.ok) return validationError(baseSlot.error);
+
     const createPayload = {
       patientId: fields.patientId || undefined,
       patientName: fields.patientName,
@@ -51,7 +69,7 @@ export async function POST(request: Request) {
       patientEmail: fields.patientEmail || undefined,
       appointmentDate: baseDate,
       startTime: fields.startTime,
-      endTime: fields.endTime,
+      endTime,
       reason: fields.reason,
       status: fields.status,
       clinicId: scope.clinicId,
@@ -61,19 +79,14 @@ export async function POST(request: Request) {
     const first = await Appointment.create(createPayload);
 
     for (let w = 1; w <= repeatWeeks; w++) {
-      const nextDate = new Date(baseDate);
-      nextDate.setDate(nextDate.getDate() + 7 * w);
-      const clash = await Appointment.findOne({
+      const nextDate = new Date(baseDate.getTime() + 7 * w * 24 * 60 * 60 * 1000);
+      const nextSlot = await validateAppointmentSlot({
         doctorId,
-        appointmentDate: nextDate,
+        date: nextDate,
         startTime: fields.startTime,
-        status: { $nin: ["cancelled", "no_show"] },
-      })
-        .select("_id")
-        .lean();
-      if (clash) {
-        break;
-      }
+        endTime,
+      });
+      if (!nextSlot.ok) break;
       await Appointment.create({
         ...createPayload,
         appointmentDate: nextDate,

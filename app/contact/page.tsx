@@ -1,30 +1,36 @@
 import { Mail, MapPin, Phone } from "lucide-react";
 import { ContactForm } from "@/components/landing/ContactForm";
+import { MarketingPageHero } from "@/components/landing/MarketingPageHero";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteHeader } from "@/components/landing/SiteHeader";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#f8fafc]">
       <SiteHeader />
-      <main className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
-        <section>
-          <p className="text-sm font-bold uppercase tracking-wide text-teal">Contact</p>
-          <h1 className="mt-3 font-display text-4xl font-bold text-navy">Let&apos;s help your practice go live.</h1>
-          <p className="mt-5 leading-8 text-muted">
-            Talk to the Clintra team about onboarding, pricing, partnerships, and product support.
-          </p>
-          <div className="mt-8 grid gap-4 text-sm text-navy">
-            <p className="flex items-center gap-3">
-              <Mail className="size-5 text-teal" /> hello@clintra.com
-            </p>
-            <p className="flex items-center gap-3">
-              <Phone className="size-5 text-teal" /> +234 800 000 0000
-            </p>
-            <p className="flex items-center gap-3">
-              <MapPin className="size-5 text-teal" /> Lagos, Nigeria
-            </p>
-          </div>
+      <MarketingPageHero
+        eyebrow="Contact"
+        title="Let's help your practice go live"
+        description="Talk to the Clintra team about onboarding, pricing, partnerships, and product support."
+        crumbs={[{ label: "Home", href: "/" }, { label: "Contact" }]}
+      />
+      <main className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
+        <section className="space-y-4">
+          {[
+            { icon: Mail, label: "hello@clintra.com" },
+            { icon: Phone, label: "+234 800 000 0000" },
+            { icon: MapPin, label: "Lagos, Nigeria" },
+          ].map(({ icon: Icon, label }) => (
+            <Card key={label} className="rounded-2xl border-slate-100 shadow-sm">
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="rounded-xl bg-[#00c9a7]/10 p-2.5 text-[#00c9a7]">
+                  <Icon className="size-4" />
+                </div>
+                <span className="text-sm font-semibold text-[#1a2b5f]">{label}</span>
+              </CardContent>
+            </Card>
+          ))}
         </section>
         <ContactForm />
       </main>

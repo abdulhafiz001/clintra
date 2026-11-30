@@ -20,6 +20,10 @@ const appointmentSchema = new Schema(
     notes: String,
     isAIScheduled: { type: Boolean, default: false },
     reminderSent: { type: Boolean, default: false },
+    /** Secret token used by the public manage-booking link sent in reminders. */
+    manageToken: { type: String, index: true },
+    /** Set atomically before sending so overlapping cron runs cannot double-send. */
+    reminderClaimedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

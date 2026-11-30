@@ -9,7 +9,7 @@ import { useToast } from "@/components/shared/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { MEDICAL_SPECIALTIES } from "@/lib/constants";
 
-type FieldConfig = {
+export type FieldConfig = {
   name: string;
   label: string;
   type?: "text" | "email" | "tel" | "number" | "date" | "time" | "textarea" | "select";
@@ -25,6 +25,7 @@ type ResourceManagerProps = {
   columns: DataTableColumn<Record<string, string | number | boolean | null | undefined>>[];
   fields: FieldConfig[];
   createLabel: string;
+  initialValues?: Record<string, string>;
 };
 
 const inputClass =
@@ -38,12 +39,14 @@ export function ResourceManager({
   columns,
   fields,
   createLabel,
+  initialValues = {},
 }: ResourceManagerProps) {
   const toast = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localRows, setLocalRows] = useState(rows);
   const normalizedRows = useMemo(() => localRows.map((row) => ({ ...row, id: String(row.id ?? row._id ?? "") })), [localRows]);
+  const formKey = JSON.stringify(initialValues);
 
   async function submit(formData: FormData) {
     setIsSubmitting(true);
@@ -118,14 +121,14 @@ export function ResourceManager({
         description={description}
         onClose={() => setIsOpen(false)}
       >
-        <form action={submit} className="grid gap-4" id="resource-form">
+        <form action={submit} className="grid gap-4" id="resource-form" key={formKey}>
           {fields.map((field) => (
             <label key={field.name} className="grid gap-2 text-sm font-medium text-navy">
               {field.label}
               {field.type === "textarea" ? (
-                <textarea className={`${inputClass} min-h-24`} name={field.name} required={field.required} />
+                <textarea className={`${inputClass} min-h-24`} name={field.name} required={field.required} defaultValue={initialValues[field.name]} />
               ) : field.type === "select" ? (
-                <select className={inputClass} name={field.name} required={field.required}>
+                <select className={inputClass} name={field.name} required={field.required} defaultValue={initialValues[field.name] ?? (field.options ?? MEDICAL_SPECIALTIES)[0]}>
                   {(field.options ?? MEDICAL_SPECIALTIES).map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -133,7 +136,7 @@ export function ResourceManager({
                   ))}
                 </select>
               ) : (
-                <input className={inputClass} name={field.name} required={field.required} type={field.type ?? "text"} />
+                <input className={inputClass} name={field.name} required={field.required} type={field.type ?? "text"} defaultValue={initialValues[field.name]} />
               )}
             </label>
           ))}

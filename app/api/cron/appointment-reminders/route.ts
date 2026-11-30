@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { serverError } from "@/lib/api/responses";
 import { connectToDatabase } from "@/lib/db/connect";
 import { sendAppointmentReminderEmail } from "@/lib/email/appointment-emails";
+import { sendTermiiSms } from "@/lib/integrations/termii";
 import { Appointment } from "@/models/Appointment";
 import { Doctor } from "@/models/Doctor";
 
@@ -16,6 +17,18 @@ function endOfDay(d: Date) {
   x.setHours(23, 59, 59, 999);
   return x;
 }
+
+type ReminderAppointment = {
+  _id: unknown;
+  doctorId: unknown;
+  patientName: string;
+  patientPhone?: string;
+  patientEmail?: string;
+  appointmentDate: Date;
+  startTime: string;
+  endTime: string;
+  manageToken?: string;
+};
 
 /** Call from your scheduler (e.g. daily) with Authorization: Bearer CRON_SECRET */
 export async function GET(request: Request) {
@@ -40,10 +53,13 @@ export async function GET(request: Request) {
       appointmentDate: { $gte: from, $lte: to },
       reminderSent: false,
       status: { $in: ["pending", "confirmed"] },
-      patientEmail: { $exists: true, $nin: [null, ""] },
+      $or: [
+        { patientEmail: { $exists: true, $nin: [null, ""] } },
+        { patientPhone: { $exists: true, $nin: [null, ""] } },
+      ],
     })
-      .select("_id doctorId patientName patientEmail appointmentDate startTime endTime")
-      .lean();
+      .select("_id doctorId patientName patientPhone patientEmail appointmentDate startTime endTime manageToken")
+      .lean<ReminderAppointment[]>();
 
     let sent = 0;
     const appUrlRaw = process.env.NEXT_PUBLIC_APP_URL ?? "";
@@ -52,16 +68,25 @@ export async function GET(request: Request) {
     for (const appt of appointments) {
       const doctor = await Doctor.findById(appt.doctorId)
         .select("firstName lastName notificationPreferences")
-        .lean();
+        .lean<{
+          firstName: string;
+          lastName: string;
+          notificationPreferences?: { emailReminder?: boolean; smsReminder?: boolean };
+        }>();
+      if (!doctor) continue;
 
       const prefs = doctor?.notificationPreferences ?? {};
-      if (prefs.emailReminder === false) {
-        continue;
-      }
+      const wantsEmail = prefs.emailReminder !== false && Boolean(appt.patientEmail);
+      const wantsSms = prefs.smsReminder === true && Boolean(appt.patientPhone);
+      if (!wantsEmail && !wantsSms) continue;
 
-      if (!doctor || !appt.patientEmail) {
-        continue;
-      }
+      // Atomic claim: only one concurrent run may proceed for this appointment.
+      const claimed = await Appointment.findOneAndUpdate(
+        { _id: appt._id, reminderSent: false, reminderClaimedAt: { $in: [null, undefined] } },
+        { $set: { reminderClaimedAt: new Date() } },
+        { new: true },
+      ).lean();
+      if (!claimed) continue;
 
       const doctorName = `Dr. ${doctor.firstName} ${doctor.lastName}`;
       const dateLabel = new Date(appt.appointmentDate).toLocaleDateString("en-NG", {
@@ -71,20 +96,37 @@ export async function GET(request: Request) {
         day: "numeric",
       });
       const timeRange = `${appt.startTime} – ${appt.endTime}`;
+      const manageUrl = appt.manageToken && appUrl ? `${appUrl}/booking/manage/${appt.manageToken}` : undefined;
+      const tasks: Promise<unknown>[] = [];
+
+      if (wantsEmail && appt.patientEmail) {
+        tasks.push(
+          sendAppointmentReminderEmail({
+            to: appt.patientEmail,
+            patientName: appt.patientName,
+            doctorName,
+            dateLabel,
+            timeRange,
+            manageUrl,
+          }),
+        );
+      }
+      if (wantsSms && appt.patientPhone) {
+        tasks.push(
+          sendTermiiSms(
+            appt.patientPhone,
+            `Clintra reminder: ${appt.patientName}, your visit with ${doctorName} is ${dateLabel} at ${appt.startTime}. ${manageUrl ?? ""}`.trim(),
+          ),
+        );
+      }
 
       try {
-        await sendAppointmentReminderEmail({
-          to: appt.patientEmail,
-          patientName: appt.patientName,
-          doctorName,
-          dateLabel,
-          timeRange,
-          manageUrl: appUrl ? `${appUrl}/contact` : undefined,
-        });
+        await Promise.all(tasks);
         await Appointment.updateOne({ _id: appt._id }, { $set: { reminderSent: true } });
         sent += 1;
       } catch {
-        /* skip; retry next run */
+        // Release the claim so a later run retries.
+        await Appointment.updateOne({ _id: appt._id }, { $set: { reminderClaimedAt: null } });
       }
     }
 

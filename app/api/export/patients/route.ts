@@ -1,12 +1,42 @@
 import { NextResponse } from "next/server";
 import { forbidden, unauthorized } from "@/lib/api/responses";
 import { getApiScope } from "@/lib/auth/api";
+import { patientScope } from "@/lib/patients/scope";
 import { Patient } from "@/models/Patient";
 
-function patientScope(scope: NonNullable<Awaited<ReturnType<typeof getApiScope>>>) {
-  if (scope.clinicId) return { clinicId: scope.clinicId };
-  if (scope.doctorId) return { doctorId: scope.doctorId };
-  return null;
+const HEADERS = [
+  "firstName",
+  "lastName",
+  "email",
+  "phone",
+  "dateOfBirth",
+  "gender",
+  "address",
+  "bloodGroup",
+  "genotype",
+  "allergies",
+  "emergencyContact",
+  "medicalHistory",
+  "notes",
+  "createdAt",
+];
+
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let text: string;
+  if (value instanceof Date) {
+    text = value.toISOString();
+  } else if (Array.isArray(value)) {
+    text = value.map((entry) => String(entry)).join("; ");
+  } else if (typeof value === "object") {
+    text = Object.values(value as Record<string, unknown>)
+      .filter(Boolean)
+      .map((entry) => String(entry))
+      .join(", ");
+  } else {
+    text = String(value);
+  }
+  return `"${text.replace(/"/g, '""')}"`;
 }
 
 export async function GET() {
@@ -15,20 +45,31 @@ export async function GET() {
   const ps = patientScope(scope);
   if (!ps) return forbidden("A scoped profile is required.");
 
-  const patients = await Patient.find(ps).sort({ createdAt: -1 }).select("firstName lastName email phone createdAt").lean();
+  const patients = await Patient.find({ ...ps, deletedAt: null })
+    .sort({ createdAt: -1 })
+    .select("firstName lastName email phone dateOfBirth gender address bloodGroup genotype allergies emergencyContact medicalHistory notes createdAt")
+    .lean();
 
-  const header = ["firstName", "lastName", "email", "phone", "createdAt"];
   const lines = [
-    header.join(","),
+    HEADERS.join(","),
     ...patients.map((p) =>
       [
         p.firstName,
         p.lastName,
-        p.email ?? "",
+        p.email,
         p.phone,
-        p.createdAt ? new Date(p.createdAt).toISOString() : "",
+        p.dateOfBirth,
+        p.gender,
+        p.address,
+        p.bloodGroup,
+        p.genotype,
+        p.allergies,
+        p.emergencyContact,
+        p.medicalHistory,
+        p.notes,
+        p.createdAt,
       ]
-        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+        .map(csvCell)
         .join(","),
     ),
   ];

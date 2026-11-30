@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { CLINIC_TYPES, MEDICAL_SPECIALTIES, NIGERIAN_STATES } from "@/lib/constants";
+import { isPlanKey } from "@/lib/plans";
+import { nigerianPhoneSchema, requiredEmailSchema } from "@/lib/validations/contact-fields";
 
-const nigerianPhone = z
-  .string()
-  .regex(/^(\+234|0)[789][01]\d{8}$/, "Enter a valid Nigerian phone number");
+const selectedPlanKey = z.string().refine(isPlanKey, "Invalid plan selection").optional();
 
 const password = z.string().min(8, "Password must be at least 8 characters");
 const acceptedCheckbox = z.boolean().refine((value) => value, "This confirmation is required");
 
 export const clinicRegistrationSchema = z.object({
   clinicName: z.string().min(2),
-  clinicEmail: z.email(),
-  phone: nigerianPhone,
+  clinicEmail: requiredEmailSchema,
+  phone: nigerianPhoneSchema,
   clinicType: z.enum(CLINIC_TYPES),
   state: z.enum(NIGERIAN_STATES),
   city: z.string().min(2),
@@ -20,6 +20,7 @@ export const clinicRegistrationSchema = z.object({
   confirmPassword: password,
   acceptedTerms: acceptedCheckbox,
   confirmedRealClinic: acceptedCheckbox,
+  planKey: selectedPlanKey,
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],
@@ -28,8 +29,8 @@ export const clinicRegistrationSchema = z.object({
 export const doctorRegistrationSchema = z.object({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
-  email: z.email(),
-  phone: nigerianPhone,
+  email: requiredEmailSchema,
+  phone: nigerianPhoneSchema,
   specialty: z.enum(MEDICAL_SPECIALTIES),
   yearsOfExperience: z.coerce.number().min(0),
   state: z.enum(NIGERIAN_STATES),
@@ -38,18 +39,19 @@ export const doctorRegistrationSchema = z.object({
   confirmPassword: password,
   acceptedTerms: acceptedCheckbox,
   confirmedPractitioner: acceptedCheckbox,
+  planKey: selectedPlanKey,
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],
 });
 
 export const loginSchema = z.object({
-  email: z.email(),
-  password: z.string().min(1),
+  email: requiredEmailSchema,
+  password: z.string().min(1, "Enter your password."),
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.email(),
+  email: requiredEmailSchema,
 });
 
 export const resetPasswordSchema = z.object({
@@ -60,3 +62,5 @@ export const resetPasswordSchema = z.object({
   message: "Passwords do not match",
   path: ["confirmPassword"],
 });
+
+export const setPasswordSchema = resetPasswordSchema;

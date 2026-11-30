@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Sparkles, Clock, CheckCircle2, ShieldCheck, DollarSign } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/shared/ToastProvider";
@@ -42,7 +42,7 @@ function initialAvailability(): DaySlotState[] {
     dayOfWeek: d.dayOfWeek,
     label: d.label,
     isAvailable: d.dayOfWeek >= 1 && d.dayOfWeek <= 5,
-    startTime: d.dayOfWeek === 5 ? "09:00" : "09:00",
+    startTime: "09:00",
     endTime: d.dayOfWeek === 5 ? "14:00" : "15:00",
   }));
 }
@@ -159,7 +159,7 @@ export function DoctorOnboardingForm() {
         return;
       }
 
-      toast.success(result.message ?? "Profile completed.");
+      toast.success(result.message ?? "Doctor profile completed successfully!");
       router.push("/dashboard/doctor");
       router.refresh();
     } catch {
@@ -170,118 +170,168 @@ export function DoctorOnboardingForm() {
   };
 
   return (
-    <Card className="border-border shadow-card w-full text-left">
-      <CardHeader className="space-y-4">
+    <Card className="border-slate-100 shadow-[0_15px_40px_rgba(0,0,0,0.04)] w-full text-left rounded-3xl overflow-hidden bg-white">
+      <CardHeader className="space-y-6 p-6 sm:p-8 bg-slate-50/40 border-b border-slate-50">
+        
+        {/* Sleek Onboarding Progress (No Gradients) */}
         <div>
-          <Progress value={progressValue}>
-            <div className="flex w-full items-center gap-2">
-              <ProgressLabel>
-                Step {step + 1} of {STEPS.length}
-              </ProgressLabel>
-              <ProgressValue />
-            </div>
-            <ProgressTrack>
-              <ProgressIndicator />
-            </ProgressTrack>
-          </Progress>
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+              Onboarding Setup Progress
+            </span>
+            <span className="text-xs font-bold text-[#1a6fd4]">
+              Step {step + 1} of {STEPS.length}
+            </span>
+          </div>
+          <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-[#00c9a7] transition-all duration-500 ease-in-out"
+              style={{ width: `${progressValue}%` }}
+            />
+          </div>
         </div>
-        <div>
-          <CardTitle className="font-display text-xl">{STEPS[step]}</CardTitle>
-          <CardDescription>
-            {step === 0 && "Tell patients who you are and how consultations work."}
-            {step === 1 && "Choose offered services and where you practice."}
-            {step === 2 && "Set weekly hours. You can fine-tune later in the dashboard."}
-            {step === 3 && "Confirm everything before going live."}
-          </CardDescription>
+
+        {/* Step details header */}
+        <div className="flex items-start gap-4">
+          <div className="rounded-2xl bg-white border border-slate-100 p-3 shadow-sm text-[#00c9a7] shrink-0">
+            {step === 0 && <ShieldCheck className="size-6 text-[#1a6fd4]" />}
+            {step === 1 && <Sparkles className="size-6 text-[#00c9a7]" />}
+            {step === 2 && <Clock className="size-6 text-cyan" />}
+            {step === 3 && <CheckCircle2 className="size-6 text-emerald-500" />}
+          </div>
+          <div>
+            <CardTitle className="font-display text-2xl font-extrabold text-slate-900 tracking-tight">
+              {STEPS[step]}
+            </CardTitle>
+            <CardDescription className="text-sm text-slate-400 mt-1 leading-relaxed">
+              {step === 0 && "Tell patients about your medical background, languages, and booking rules."}
+              {step === 1 && "Choose offered medical services and confirm your consultation locations."}
+              {step === 2 && "Set weekly patient appointment hours. Fine-tune any time in your dashboard."}
+              {step === 3 && "Review all parameters before activating your doctor's public profile."}
+            </CardDescription>
+          </div>
         </div>
       </CardHeader>
-      <Separator />
-      <CardContent className="pt-6">
+
+      <CardContent className="p-6 sm:p-8">
+        
+        {/* Step 0: Profile */}
         {step === 0 ? (
-          <div className="grid gap-4">
+          <div className="grid gap-5 animate-[slideIn_0.3s_ease-out]">
             <div className="grid gap-2">
-              <Label htmlFor="ob-bio">Short bio (min 20 characters)</Label>
+              <Label htmlFor="ob-bio" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                Short bio (minimum 20 characters)
+              </Label>
               <Textarea
                 id="ob-bio"
-                className="min-h-28"
-                placeholder="Tell patients about your practice."
+                className="min-h-32 rounded-2xl border-slate-100 px-4 py-3 text-sm focus-visible:ring-ring/20 transition-all placeholder:text-slate-400 text-slate-700 leading-relaxed"
+                placeholder="Tell patients about your clinical experience, specialties, and healthcare model..."
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
               />
               {!step0Ok && bio.length > 0 && bio.trim().length < 20 ? (
-                <p className="text-destructive text-xs">Bio must be at least 20 characters.</p>
+                <p className="text-destructive text-xs font-medium">Please enter at least 20 characters to proceed.</p>
               ) : null}
             </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="ob-fee">Consultation fee (NGN)</Label>
+                <Label htmlFor="ob-fee" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                  Consultation fee (NGN)
+                </Label>
                 <Input
                   id="ob-fee"
                   min={0}
                   type="number"
+                  placeholder="e.g. 5000"
                   value={consultationFee}
                   onChange={(e) => setConsultationFee(Number(e.target.value))}
                 />
               </div>
+              
               <div className="grid gap-2">
-                <Label htmlFor="ob-duration">Slot duration (minutes)</Label>
+                <Label htmlFor="ob-duration" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                  Slot duration (minutes)
+                </Label>
                 <Input
                   id="ob-duration"
                   min={10}
                   max={180}
                   type="number"
+                  placeholder="30"
                   value={appointmentDuration}
                   onChange={(e) => setAppointmentDuration(Number(e.target.value))}
                 />
               </div>
             </div>
+
             <div className="grid gap-2">
-              <Label htmlFor="ob-lang">Languages (comma-separated)</Label>
-              <Input id="ob-lang" placeholder="English, Yoruba" value={languages} onChange={(e) => setLanguages(e.target.value)} />
+              <Label htmlFor="ob-lang" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                Languages spoken (comma-separated)
+              </Label>
+              <Input id="ob-lang" placeholder="English, Yoruba, Igbo" value={languages} onChange={(e) => setLanguages(e.target.value)} />
             </div>
           </div>
         ) : null}
 
+        {/* Step 1: Practice & services */}
         {step === 1 ? (
-          <div className="grid gap-4">
+          <div className="grid gap-5 animate-[slideIn_0.3s_ease-out]">
             <div>
-              <Label className="mb-2 block">Services you offer</Label>
-              <div className="flex flex-wrap gap-2">
-                {SERVICE_CHIPS.slice(0, 12).map((service) => (
-                  <button
-                    key={service}
-                    type="button"
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
-                      services.includes(service)
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border bg-background text-muted-foreground hover:bg-muted",
-                    )}
-                    onClick={() => toggleService(service)}
-                  >
-                    {service}
-                  </button>
-                ))}
+              <Label className="text-xs font-bold text-slate-700 tracking-wide uppercase block mb-3">
+                Select Your Services
+              </Label>
+              <div className="flex flex-wrap gap-2.5">
+                {SERVICE_CHIPS.slice(0, 12).map((service) => {
+                  const isActive = services.includes(service);
+                  return (
+                    <button
+                      key={service}
+                      type="button"
+                      className={cn(
+                        "rounded-xl border px-4.5 py-3 text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer",
+                        isActive
+                          ? "border-[#1a6fd4]/30 bg-[#1a6fd4]/5 text-[#1a6fd4]"
+                          : "border-slate-100 bg-slate-50/50 text-slate-500 hover:bg-slate-100/50",
+                      )}
+                      onClick={() => toggleService(service)}
+                    >
+                      {service}
+                    </button>
+                  );
+                })}
               </div>
             </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2 sm:col-span-2">
-                <Label htmlFor="ob-clinic">Clinic / practice name (optional)</Label>
-                <Input id="ob-clinic" value={clinicName} onChange={(e) => setClinicName(e.target.value)} />
+                <Label htmlFor="ob-clinic" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                  Clinic / practice name (optional)
+                </Label>
+                <Input id="ob-clinic" placeholder="e.g. Genesis Specialist Clinic" value={clinicName} onChange={(e) => setClinicName(e.target.value)} />
               </div>
+              
               <div className="grid gap-2 sm:col-span-2">
-                <Label htmlFor="ob-street">Street address (optional)</Label>
-                <Input id="ob-street" value={street} onChange={(e) => setStreet(e.target.value)} />
+                <Label htmlFor="ob-street" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                  Street address (optional)
+                </Label>
+                <Input id="ob-street" placeholder="e.g. 24 Alfred Rewane Road" value={street} onChange={(e) => setStreet(e.target.value)} />
               </div>
+
               <div className="grid gap-2">
-                <Label htmlFor="ob-city">City / LGA</Label>
-                <Input id="ob-city" value={city} onChange={(e) => setCity(e.target.value)} />
+                <Label htmlFor="ob-city" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                  City / LGA
+                </Label>
+                <Input id="ob-city" placeholder="e.g. Ikoyi" value={city} onChange={(e) => setCity(e.target.value)} />
               </div>
+
               <div className="grid gap-2">
-                <Label htmlFor="ob-state">State</Label>
+                <Label htmlFor="ob-state" className="text-xs font-bold text-slate-700 tracking-wide uppercase">
+                  State
+                </Label>
                 <select
                   id="ob-state"
-                  className="border-input bg-background h-8 w-full rounded-lg border px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="border-input bg-background h-11 md:h-12 w-full rounded-xl border px-4 py-2.5 text-sm outline-none transition-all focus:border-ring focus:ring-2 focus:ring-ring/20"
                   value={state}
                   onChange={(e) => setState(e.target.value)}
                 >
@@ -296,105 +346,157 @@ export function DoctorOnboardingForm() {
           </div>
         ) : null}
 
+        {/* Step 2: Availability */}
         {step === 2 ? (
-          <div className="grid gap-3">
-            <p className="text-muted-foreground text-sm">Toggle days on and set a single session window (HH:MM).</p>
-            {daySlots.map((row) => (
-              <div
-                key={row.dayOfWeek}
-                className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <Switch
-                    id={`day-${row.dayOfWeek}`}
-                    checked={row.isAvailable}
-                    onCheckedChange={(v) => updateDay(row.dayOfWeek, { isAvailable: v === true })}
-                  />
-                  <Label htmlFor={`day-${row.dayOfWeek}`} className="font-medium">
-                    {row.label}
-                  </Label>
-                </div>
-                {row.isAvailable ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Input
-                      type="time"
-                      className="w-32"
-                      value={row.startTime}
-                      onChange={(e) => updateDay(row.dayOfWeek, { startTime: e.target.value })}
+          <div className="grid gap-4 animate-[slideIn_0.3s_ease-out]">
+            <p className="text-xs text-slate-400 font-semibold mb-2">
+              Toggle your available days and set your operational hours.
+            </p>
+            <div className="space-y-3">
+              {daySlots.map((row) => (
+                <div
+                  key={row.dayOfWeek}
+                  className={cn(
+                    "flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between transition-all",
+                    !row.isAvailable ? "border-slate-100 bg-slate-50/30 opacity-70" : "border-slate-100 bg-white shadow-sm"
+                  )}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <Switch
+                      id={`day-${row.dayOfWeek}`}
+                      checked={row.isAvailable}
+                      onCheckedChange={(v) => updateDay(row.dayOfWeek, { isAvailable: v === true })}
                     />
-                    <span className="text-muted-foreground text-sm">to</span>
-                    <Input
-                      type="time"
-                      className="w-32"
-                      value={row.endTime}
-                      onChange={(e) => updateDay(row.dayOfWeek, { endTime: e.target.value })}
-                    />
+                    <Label htmlFor={`day-${row.dayOfWeek}`} className="w-24 font-bold text-slate-700 cursor-pointer select-none">
+                      {row.label}
+                    </Label>
                   </div>
-                ) : (
-                  <span className="text-muted-foreground text-sm">Unavailable</span>
-                )}
-              </div>
-            ))}
-            {!step2Ok ? <p className="text-destructive text-xs">Enable at least one day with valid times (HH:MM).</p> : null}
+                  {row.isAvailable ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        type="time"
+                        className="w-32 rounded-xl h-10 border-slate-100"
+                        value={row.startTime}
+                        onChange={(e) => updateDay(row.dayOfWeek, { startTime: e.target.value })}
+                      />
+                      <span className="text-xs font-bold text-slate-400">to</span>
+                      <Input
+                        type="time"
+                        className="w-32 rounded-xl h-10 border-slate-100"
+                        value={row.endTime}
+                        onChange={(e) => updateDay(row.dayOfWeek, { endTime: e.target.value })}
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-xs font-bold text-slate-400 bg-slate-100 rounded-full px-3 py-1 shrink-0">Unavailable</span>
+                  )}
+                </div>
+              ))}
+            </div>
+            {!step2Ok ? (
+              <p className="text-destructive text-xs font-semibold mt-2">
+                * Please enable at least one active weekday schedule.
+              </p>
+            ) : null}
           </div>
         ) : null}
 
+        {/* Step 3: Review */}
         {step === 3 ? (
-          <div className="grid gap-3 text-sm">
-            <div className="rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">Profile</p>
-              <p className="mt-1 whitespace-pre-wrap">{bio || "—"}</p>
-              <p className="text-muted-foreground mt-2">
-                Fee: ₦{consultationFee} · Slot: {appointmentDuration} min · Languages: {languages}
-              </p>
+          <div className="grid gap-4 text-sm animate-[slideIn_0.3s_ease-out]">
+            
+            <div className="rounded-2xl border border-slate-100 p-5 bg-slate-50/50">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#1a6fd4] uppercase tracking-wider mb-2.5">
+                <ShieldCheck className="size-4" />
+                <span>Professional Bio & Rates</span>
+              </div>
+              <p className="whitespace-pre-wrap text-slate-600 text-sm leading-relaxed font-medium">{bio || "—"}</p>
+              <Separator className="my-3.5 bg-slate-100" />
+              <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-500 mt-2">
+                <span className="flex items-center gap-1"><DollarSign className="size-4 text-[#00c9a7]" /> Fee: ₦{consultationFee}</span>
+                <span>· Slot Duration: {appointmentDuration} mins</span>
+                <span>· Languages: {languages}</span>
+              </div>
             </div>
-            <div className="rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">Services & location</p>
-              <div className="mt-2 flex flex-wrap gap-1">
+
+            <div className="rounded-2xl border border-slate-100 p-5 bg-slate-50/50">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#00c9a7] uppercase tracking-wider mb-3">
+                <Sparkles className="size-4" />
+                <span>Services & Practice locations</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 mb-3.5">
                 {services.map((s) => (
-                  <Badge key={s} variant="secondary">
+                  <Badge key={s} className="bg-[#00c9a7]/10 border border-[#00c9a7]/20 text-[#00a893] rounded-lg px-2.5 py-1 text-xs font-bold">
                     {s}
                   </Badge>
                 ))}
               </div>
-              <p className="text-muted-foreground mt-2">
-                {[clinicName, street, city, state].filter(Boolean).join(", ") || "—"}
+              <p className="text-xs font-bold text-slate-400 mt-2 flex items-center gap-1">
+                Clinical site: {[clinicName, street, city, state].filter(Boolean).join(", ") || "—"}
               </p>
             </div>
-            <div className="rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">Availability</p>
-              <ul className="mt-2 list-inside list-disc space-y-1">
+
+            <div className="rounded-2xl border border-slate-100 p-5 bg-slate-50/50">
+              <div className="flex items-center gap-2 text-xs font-bold text-cyan uppercase tracking-wider mb-3">
+                <Clock className="size-4" />
+                <span>Active Availability Calendar</span>
+              </div>
+              <ul className="grid gap-2 text-xs text-slate-600 font-semibold sm:grid-cols-2">
                 {daySlots
                   .filter((d) => d.isAvailable)
                   .map((d) => (
-                    <li key={d.dayOfWeek}>
-                      {d.label}: {d.startTime} – {d.endTime}
+                    <li key={d.dayOfWeek} className="flex items-center justify-between border-b border-slate-100 pb-1.5 last:border-0 last:pb-0">
+                      <span className="text-slate-500">{d.label}:</span>{" "}
+                      <span>{d.startTime} – {d.endTime}</span>
                     </li>
                   ))}
               </ul>
             </div>
+
           </div>
         ) : null}
+
       </CardContent>
-      <CardFooter className="flex flex-wrap justify-between gap-2 border-t pt-6">
-        <Button disabled={step === 0} type="button" variant="outline" onClick={goBack}>
+
+      <CardFooter className="flex flex-wrap justify-between gap-3 border-t border-slate-100 p-6 sm:p-8 bg-slate-50/20">
+        <Button 
+          disabled={step === 0} 
+          type="button" 
+          variant="outline" 
+          onClick={goBack}
+          className="h-11 rounded-xl text-xs font-bold border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer select-none"
+        >
           <ChevronLeft className="size-4" />
           Back
         </Button>
+        
         {step < STEPS.length - 1 ? (
-          <Button disabled={!canGoNext} type="button" onClick={goNext}>
+          <Button 
+            disabled={!canGoNext} 
+            type="button" 
+            onClick={goNext}
+            className="h-11 rounded-xl text-xs font-bold bg-[#1a6fd4] hover:bg-[#155bb5] text-white flex items-center justify-center gap-1.5 cursor-pointer select-none"
+          >
             Continue
             <ChevronRight className="size-4" />
           </Button>
         ) : (
-          <Button disabled={isSubmitting} type="button" onClick={submit}>
+          <Button 
+            disabled={isSubmitting} 
+            type="button" 
+            onClick={submit}
+            className="h-11 rounded-xl text-xs font-bold bg-[#00c9a7] hover:bg-[#00b395] text-[#1a2b5f] flex items-center justify-center gap-1.5 cursor-pointer select-none"
+          >
             {isSubmitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                Saving…
+                Completing Onboarding…
               </>
             ) : (
-              "Finish onboarding"
+              <>
+                Activate Professional Profile
+                <CheckCircle2 className="size-4" />
+              </>
             )}
           </Button>
         )}

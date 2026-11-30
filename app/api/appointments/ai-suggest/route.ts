@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
+import { parseObjectId } from "@/lib/api/object-id";
+import { forbidden, unauthorized } from "@/lib/api/responses";
 import { rateLimit } from "@/lib/api/rate-limit";
+import { validateAppointmentSlot } from "@/lib/appointments/slot-service";
+import { addMinutes, parseCalendarDate } from "@/lib/appointments/slot-time";
+import { getApiScope } from "@/lib/auth/api";
+import { getScopeEntitlements } from "@/lib/billing/entitlements";
 import { connectToDatabase } from "@/lib/db/connect";
 import { aiSuggestSchema } from "@/lib/validations/appointments";
 import { Appointment } from "@/models/Appointment";
@@ -18,7 +24,11 @@ type Availability = {
 };
 
 type DoctorAvailabilityRecord = {
+  clinicId?: unknown;
+  isActive?: boolean;
+  appointmentDuration?: number;
   availability?: Availability[];
+  blockedDates?: { date: Date }[];
 };
 
 type AppointmentRecord = {
@@ -48,10 +58,20 @@ function isWithinWindow(time: string, window: { start: string; end: string }) {
 }
 
 export async function POST(request: Request) {
-  const limited = rateLimit(request, "ai-suggest", 20, 60_000);
+  const limited = await rateLimit(request, "ai-suggest", 20, 60_000);
 
   if (limited) {
     return limited;
+  }
+
+  const scope = await getApiScope();
+  if (!scope) {
+    return unauthorized();
+  }
+
+  const entitlements = await getScopeEntitlements(scope);
+  if (!entitlements.aiScheduling) {
+    return forbidden("AI scheduling is not included in your current plan.");
   }
 
   const payload: unknown = await request.json();
@@ -66,23 +86,54 @@ export async function POST(request: Request) {
 
   await connectToDatabase();
 
-  const { doctorId, preferences } = parsed.data;
-  const doctor = await Doctor.findById(doctorId).lean<DoctorAvailabilityRecord>();
+  const requestedDoctorId = parseObjectId(parsed.data.doctorId);
+  if (!requestedDoctorId) {
+    return NextResponse.json(
+      { success: false, error: "Invalid doctor", code: "VALIDATION_ERROR" },
+      { status: 400 },
+    );
+  }
 
-  if (!doctor) {
+  let targetDoctorId = String(requestedDoctorId);
+
+  if (scope.role === "clinic_admin") {
+    if (!scope.clinicId) {
+      return forbidden();
+    }
+  } else if (scope.role === "solo_doctor" || scope.role === "clinic_doctor") {
+    if (!scope.doctorId) {
+      return forbidden();
+    }
+    targetDoctorId = scope.doctorId;
+  } else if (scope.role !== "super_admin") {
+    return forbidden();
+  }
+
+  const doctor = await Doctor.findById(targetDoctorId)
+    .select("clinicId isActive appointmentDuration availability blockedDates")
+    .lean<DoctorAvailabilityRecord>();
+
+  if (!doctor || doctor.isActive === false) {
     return NextResponse.json(
       { success: false, error: "Doctor not found", code: "DOCTOR_NOT_FOUND" },
       { status: 404 },
     );
   }
 
+  if (
+    scope.role === "clinic_admin" &&
+    (!doctor.clinicId || String(doctor.clinicId) !== scope.clinicId)
+  ) {
+    return forbidden();
+  }
+
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  today.setUTCHours(0, 0, 0, 0);
   const endDate = new Date(today);
-  endDate.setDate(today.getDate() + 14);
+  endDate.setUTCDate(today.getUTCDate() + 14);
 
   const bookedAppointments = await Appointment.find({
-    doctorId,
+    doctorId: targetDoctorId,
     appointmentDate: { $gte: today, $lte: endDate },
     status: { $nin: ["cancelled", "no_show"] },
   })
@@ -93,15 +144,18 @@ export async function POST(request: Request) {
     bookedAppointments.map((appointment) => `${toDateKey(new Date(appointment.appointmentDate))}:${appointment.startTime}`),
   );
 
-  const window = timeWindows[preferences.timeOfDay];
+  const window = timeWindows[parsed.data.preferences.timeOfDay];
+  const blockedKeys = new Set((doctor.blockedDates ?? []).map((blocked) => toDateKey(new Date(blocked.date))));
   const suggestions: Suggestion[] = [];
 
   for (let offset = 0; offset <= 14; offset += 1) {
     const date = new Date(today);
-    date.setDate(today.getDate() + offset);
+    date.setUTCDate(today.getUTCDate() + offset);
+    const dateKey = toDateKey(date);
+    if (blockedKeys.has(dateKey)) continue;
 
     const availability = doctor.availability?.find(
-      (item) => item.dayOfWeek === date.getDay() && item.isAvailable,
+      (item) => item.dayOfWeek === date.getUTCDay() && item.isAvailable,
     );
 
     if (!availability) {
@@ -109,15 +163,15 @@ export async function POST(request: Request) {
     }
 
     for (const slot of availability.slots) {
-      const dateKey = toDateKey(date);
       const slotKey = `${dateKey}:${slot.startTime}`;
 
       if (slot.isBooked || bookedKeys.has(slotKey) || !isWithinWindow(slot.startTime, window)) {
         continue;
       }
 
-      const urgencyBoost = preferences.urgency === "asap" ? Math.max(0, 30 - offset * 2) : 10;
-      const emergencyBoost = preferences.appointmentType === "emergency" && offset <= 1 ? 15 : 0;
+      const urgencyBoost = parsed.data.preferences.urgency === "asap" ? Math.max(0, 30 - offset * 2) : 10;
+      const emergencyBoost =
+        parsed.data.preferences.appointmentType === "emergency" && offset <= 1 ? 15 : 0;
       const score = 70 + urgencyBoost + emergencyBoost - offset;
 
       suggestions.push({
@@ -129,11 +183,28 @@ export async function POST(request: Request) {
     }
   }
 
+  const accepted: Suggestion[] = [];
+  for (const suggestion of suggestions.sort((a, b) => b.score - a.score)) {
+    const date = parseCalendarDate(suggestion.date);
+    const endTime = addMinutes(suggestion.time, doctor.appointmentDuration ?? 30);
+    if (!date || !endTime) continue;
+
+    const validation = await validateAppointmentSlot({
+      doctorId: targetDoctorId,
+      date,
+      startTime: suggestion.time,
+      endTime,
+      requireAvailability: true,
+    });
+
+    if (!validation.ok) continue;
+    accepted.push(suggestion);
+    if (accepted.length === 3) break;
+  }
+
   return NextResponse.json({
     success: true,
-    data: {
-      suggestions: suggestions.sort((a, b) => b.score - a.score).slice(0, 3),
-    },
+    data: { suggestions: accepted },
     message: "Scheduling suggestions generated",
   });
 }

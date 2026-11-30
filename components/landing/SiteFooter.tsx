@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Globe, MessageCircle, Send } from "lucide-react";
+import { Globe, Mail, MessageCircle, Send } from "lucide-react";
+import { BRAND, CONTACT } from "@/lib/constants";
 
 const footerLinks = ["Product", "Features", "Pricing", "About", "Blog", "Contact"];
 
@@ -13,7 +14,7 @@ export function SiteFooter() {
             <Image src="/images/clintra-logo-no-bg.png" alt="Clintra logo" width={48} height={48} />
             <div>
               <p className="font-display text-xl font-bold">Clintra</p>
-              <p className="text-sm text-[#b8e8df]">Care. Connect. Clintra.</p>
+              <p className="text-sm text-[#b8e8df]">{BRAND.tagline}</p>
             </div>
           </div>
           <p className="mt-4 max-w-md text-sm leading-6 text-[#cbd5e1]">
@@ -34,17 +35,34 @@ export function SiteFooter() {
           </div>
           <div>
             <h3 className="font-display font-semibold">Connect</h3>
-            <div className="mt-4 flex gap-3 text-[#cbd5e1]">
-              <Link aria-label="Website" href="#">
+            <div className="mt-4 flex flex-wrap gap-3 text-[#cbd5e1]">
+              <Link aria-label="Clintra website" href={BRAND.appUrl} className="transition hover:text-white">
                 <Globe className="size-5" />
               </Link>
-              <Link aria-label="Community" href="#">
-                <MessageCircle className="size-5" />
-              </Link>
-              <Link aria-label="Updates" href="#">
+              {CONTACT.whatsappUrl ? (
+                <Link aria-label="Chat with us on WhatsApp" href={CONTACT.whatsappUrl} className="transition hover:text-white">
+                  <MessageCircle className="size-5" />
+                </Link>
+              ) : null}
+              <Link aria-label="Read updates" href="/blog" className="transition hover:text-white">
                 <Send className="size-5" />
               </Link>
+              {CONTACT.email ? (
+                <Link aria-label="Email Clintra support" href={`mailto:${CONTACT.email}`} className="transition hover:text-white">
+                  <Mail className="size-5" />
+                </Link>
+              ) : (
+                <Link aria-label="Contact Clintra support" href="/contact" className="transition hover:text-white">
+                  <Mail className="size-5" />
+                </Link>
+              )}
             </div>
+            {CONTACT.email || CONTACT.phone ? (
+              <div className="mt-4 grid gap-1 text-xs text-[#cbd5e1]">
+                {CONTACT.email ? <p>{CONTACT.email}</p> : null}
+                {CONTACT.phone ? <p>{CONTACT.phone}</p> : null}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

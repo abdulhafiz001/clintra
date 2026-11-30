@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/api/rate-limit";
 import { serverError, validationError } from "@/lib/api/responses";
+import { evaluateEntitlements, getClinicEntitlements } from "@/lib/billing/entitlements";
 import { connectToDatabase } from "@/lib/db/connect";
 import { z } from "zod";
 import { Doctor } from "@/models/Doctor";
@@ -12,7 +13,7 @@ const chatSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "ai-chat", 20, 60_000);
+    const limited = await rateLimit(request, "ai-chat", 20, 60_000);
     if (limited) return limited;
 
     const payload: unknown = await request.json();
@@ -20,10 +21,41 @@ export async function POST(request: Request) {
     if (!parsed.success) return validationError(parsed.error.issues[0]?.message);
 
     await connectToDatabase();
-    const doctor = await Doctor.findOne({ slug: parsed.data.doctorSlug }).select("firstName lastName aiPersona specialty").lean();
+    const doctor = await Doctor.findOne({ slug: parsed.data.doctorSlug })
+      .select(
+        "firstName lastName aiPersona specialty clinicId subscriptionPlan subscriptionStatus subscriptionExpiry trialEndDate isActive",
+      )
+      .lean<Record<string, unknown>>();
 
     if (!doctor) {
       return validationError("Assistant not found for this practice.");
+    }
+
+    const persona = doctor.aiPersona as
+      | { tone?: string; practiceDescription?: string; faqs?: { question: string; answer: string }[] }
+      | undefined;
+    const faqs = persona?.faqs ?? [];
+
+    // AI replies are a paid capability. Practices without it still get a
+    // useful answer from their saved FAQs, without paying for a model call.
+    const doctorEntitlements = evaluateEntitlements(doctor);
+    const entitlements =
+      doctorEntitlements.aiScheduling && doctorEntitlements.status !== "expired"
+        ? doctorEntitlements
+        : doctor.clinicId
+          ? await getClinicEntitlements(String(doctor.clinicId))
+          : doctorEntitlements;
+
+    if (!entitlements.aiScheduling) {
+      const question = parsed.data.message.toLowerCase();
+      const match = faqs.find(
+        (faq) =>
+          faq.question.toLowerCase().split(" ").some((word) => word.length > 3 && question.includes(word)),
+      );
+      const reply = match
+        ? `${match.answer}\n\nYou can choose a time with the Book a visit button.`
+        : `Thanks for your message. Dr. ${String(doctor.firstName)} ${String(doctor.lastName)} will confirm availability soon. For a specific date and time, please use the Book a visit button.`;
+      return NextResponse.json({ success: true, data: { reply } });
     }
 
     const apiKey = process.env.OPENROUTER_API_KEY;
@@ -31,15 +63,13 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         data: {
-          reply: `Thanks for your message. ${doctor.firstName} ${doctor.lastName} will confirm availability soon. For faster booking, use the book button on this page.`,
+          reply: `Thanks for your message. Dr. ${String(doctor.firstName)} ${String(doctor.lastName)} will confirm availability soon. For faster booking, use the book button on this page.`,
         },
       });
     }
 
-    const persona = doctor.aiPersona as { tone?: string; practiceDescription?: string; faqs?: { question: string; answer: string }[] } | undefined;
     const tone = persona?.tone ?? "professional";
-    const faqText =
-      persona?.faqs?.map((f) => `Q: ${f.question}\nA: ${f.answer}`).join("\n") ?? "";
+    const faqText = faqs.map((f) => `Q: ${f.question}\nA: ${f.answer}`).join("\n");
 
     const system = `You are Clintra's scheduling assistant for Dr. ${doctor.firstName} ${doctor.lastName} (${doctor.specialty}). Tone: ${tone}. 
 ${persona?.practiceDescription ? `Practice: ${persona.practiceDescription}\n` : ""}

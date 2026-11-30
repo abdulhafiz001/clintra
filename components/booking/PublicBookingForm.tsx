@@ -12,6 +12,7 @@ export function PublicBookingForm({
   appointmentDuration,
   serviceItems,
   legacyServiceLabels,
+  variant = "card",
 }: {
   doctorId: string;
   doctorSlug: string;
@@ -20,6 +21,7 @@ export function PublicBookingForm({
   appointmentDuration: number;
   serviceItems: PublicServiceItem[];
   legacyServiceLabels: string[];
+  variant?: "card" | "drawer";
 }) {
   return (
     <BookingForm
@@ -30,6 +32,7 @@ export function PublicBookingForm({
       appointmentDuration={appointmentDuration}
       serviceItems={serviceItems}
       legacyServiceLabels={legacyServiceLabels}
+      variant={variant}
     />
   );
 }

@@ -3,7 +3,7 @@ import { serverError, unauthorized } from "@/lib/api/responses";
 import { getApiScope } from "@/lib/auth/api";
 import { Notification } from "@/models/Notification";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const scope = await getApiScope();
 
@@ -11,7 +11,16 @@ export async function GET() {
       return unauthorized();
     }
 
-    const notifications = await Notification.find({ userId: scope.userId }).sort({ createdAt: -1 }).limit(50).lean();
+    const filter = new URL(request.url).searchParams.get("filter");
+    const query: Record<string, unknown> = { userId: scope.userId };
+
+    if (filter === "unread") {
+      query.isRead = false;
+    } else if (filter === "read") {
+      query.isRead = true;
+    }
+
+    const notifications = await Notification.find(query).sort({ createdAt: -1 }).limit(50).lean();
     return NextResponse.json({ success: true, data: notifications });
   } catch (error) {
     return serverError(error, "Unable to fetch notifications.");

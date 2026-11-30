@@ -1,6 +1,21 @@
-import { Settings } from "lucide-react";
-import { PlaceholderPage } from "@/components/dashboard/PlaceholderPage";
+import { ClinicLandingPageEditor } from "@/components/dashboard/ClinicLandingPageEditor";
+import { getTenantScope } from "@/lib/auth/scope";
+import { connectToDatabase } from "@/lib/db/connect";
+import { Clinic } from "@/models/Clinic";
 
-export default function ClinicLandingPageCms() {
-  return <PlaceholderPage eyebrow="Landing Page" title="Clinic landing page CMS" description="Manage public page content, gallery, services, doctors, appearance, and SEO here." icon={<Settings className="size-8" />} />;
+export default async function ClinicLandingPageCms() {
+  const scope = await getTenantScope();
+  await connectToDatabase();
+
+  const clinic = scope.clinicId
+    ? await Clinic.findById(scope.clinicId)
+        .select("name slug description logo coverImage gallery landingPageSettings")
+        .lean()
+    : null;
+
+  return (
+    <ClinicLandingPageEditor
+      initial={clinic ? JSON.parse(JSON.stringify(clinic)) : null}
+    />
+  );
 }

@@ -1,29 +1,50 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { useToast } from "@/components/shared/ToastProvider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
+
+const resetFormSchema = z
+  .object({
+    password: z.string().min(8, "Password must be at least 8 characters."),
+    confirmPassword: z.string().min(8, "Confirm your password."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+type ResetFormInput = z.infer<typeof resetFormSchema>;
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const toast = useToast();
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ResetFormInput>({
+    resolver: zodResolver(resetFormSchema),
+    mode: "onTouched",
+  });
+
+  const onSubmit = async (values: ResetFormInput) => {
     setIsSubmitting(true);
 
     try {
       const response = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password, confirmPassword }),
+        body: JSON.stringify({ token, password: values.password, confirmPassword: values.confirmPassword }),
       });
       const result = (await response.json()) as { success: boolean; message?: string; error?: string };
 
@@ -42,26 +63,20 @@ export function ResetPasswordForm({ token }: { token: string }) {
   };
 
   return (
-    <form className="grid gap-4" onSubmit={submit}>
+    <form className="grid gap-4" onSubmit={handleSubmit(onSubmit)}>
       <div className="grid gap-2">
         <Label htmlFor="reset-password">New password</Label>
-        <Input
-          id="reset-password"
-          placeholder="Minimum 8 characters"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <PasswordInput id="reset-password" placeholder="Minimum 8 characters" {...register("password")} />
+        {errors.password?.message ? (
+          <p className="text-destructive text-xs font-medium">{errors.password.message}</p>
+        ) : null}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="reset-password-confirm">Confirm password</Label>
-        <Input
-          id="reset-password-confirm"
-          placeholder="Repeat your password"
-          type="password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-        />
+        <PasswordInput id="reset-password-confirm" placeholder="Repeat your password" {...register("confirmPassword")} />
+        {errors.confirmPassword?.message ? (
+          <p className="text-destructive text-xs font-medium">{errors.confirmPassword.message}</p>
+        ) : null}
       </div>
       <Button className="w-full" disabled={isSubmitting} type="submit">
         {isSubmitting ? (

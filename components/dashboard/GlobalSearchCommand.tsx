@@ -35,7 +35,6 @@ export function GlobalSearchCommand() {
 
   React.useEffect(() => {
     if (!open || query.trim().length < 2) {
-      setResults([]);
       return;
     }
     const t = window.setTimeout(async () => {
@@ -63,7 +62,7 @@ export function GlobalSearchCommand() {
         <Search className="size-4 shrink-0" />
         <span className="flex-1 truncate">Search…</span>
         <kbd className="bg-muted pointer-events-none hidden h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium opacity-100 sm:inline-flex">
-          ⌘K
+          Ctrl K
         </kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen} title="Search" description="Patients and appointments">

@@ -1,26 +1,39 @@
-import { CalendarDays, CheckCircle, XCircle } from "lucide-react";
-import { AppointmentsTrendChart } from "@/components/dashboard/AppointmentsTrendChart";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { subDays } from "date-fns";
+import { DoctorAnalyticsInsights } from "@/components/dashboard/DoctorAnalyticsInsights";
+import { UpgradeRequired } from "@/components/dashboard/UpgradeRequired";
 import { buildDailyBookingSeries } from "@/lib/analytics/daily-series";
 import { getTenantScope } from "@/lib/auth/scope";
+import { getScopeEntitlements } from "@/lib/billing/entitlements";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Appointment } from "@/models/Appointment";
-import { subDays } from "date-fns";
+import { Patient } from "@/models/Patient";
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default async function DoctorAnalyticsPage() {
   const scope = await getTenantScope();
+  const entitlements = await getScopeEntitlements(scope);
+  if (!entitlements.advancedAnalytics) {
+    return (
+      <UpgradeRequired
+        feature="Advanced analytics"
+        billingHref="/dashboard/doctor/billing"
+        reason={entitlements.reason}
+      />
+    );
+  }
   await connectToDatabase();
 
   const since = subDays(new Date(), 29);
   since.setHours(0, 0, 0, 0);
 
-  const [appts, completed, cancelled] = scope.doctorId
+  const [appts, completed, cancelled, pending, confirmed, noShow, patientCount] = scope.doctorId
     ? await Promise.all([
         Appointment.find({
           doctorId: scope.doctorId,
           appointmentDate: { $gte: since },
         })
-          .select("appointmentDate")
+          .select("appointmentDate status patientPhone patientName")
           .lean(),
         Appointment.countDocuments({
           doctorId: scope.doctorId,
@@ -32,49 +45,61 @@ export default async function DoctorAnalyticsPage() {
           appointmentDate: { $gte: since },
           status: "cancelled",
         }),
+        Appointment.countDocuments({
+          doctorId: scope.doctorId,
+          appointmentDate: { $gte: since },
+          status: "pending",
+        }),
+        Appointment.countDocuments({
+          doctorId: scope.doctorId,
+          appointmentDate: { $gte: since },
+          status: "confirmed",
+        }),
+        Appointment.countDocuments({
+          doctorId: scope.doctorId,
+          appointmentDate: { $gte: since },
+          status: "no_show",
+        }),
+        Patient.countDocuments({ doctorId: scope.doctorId }),
       ])
-    : [[], 0, 0];
+    : [[], 0, 0, 0, 0, 0, 0];
 
   const series = buildDailyBookingSeries(appts as { appointmentDate: Date }[], 30);
+  const denom = completed + cancelled;
+  const completionRate = denom > 0 ? Math.round((completed / denom) * 100) : 0;
+  const avgPerDay = (appts.length / 30).toFixed(1);
+
+  const weekdayCounts = Array.from({ length: 7 }, (_, i) => ({ day: WEEKDAYS[i], count: 0 }));
+  for (const appt of appts as { appointmentDate: Date }[]) {
+    const day = new Date(appt.appointmentDate).getDay();
+    weekdayCounts[day].count += 1;
+  }
+  const weekdayData = [...weekdayCounts.slice(1), weekdayCounts[0]];
+
+  const statusData = [
+    { name: "Completed", value: completed, color: "#00c9a7" },
+    { name: "Confirmed", value: confirmed, color: "#1a6fd4" },
+    { name: "Pending", value: pending, color: "#f59e0b" },
+    { name: "Cancelled", value: cancelled, color: "#ef4444" },
+    { name: "No show", value: noShow, color: "#94a3b8" },
+  ];
 
   return (
-    <section className="grid gap-6">
-      <div>
-        <p className="text-primary text-sm font-semibold tracking-wide uppercase">Analytics</p>
-        <h1 className="font-display text-3xl font-bold">Your practice</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Last 30 days of appointment activity.</p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Scheduled volume</CardTitle>
-            <CalendarDays className="text-muted-foreground size-4" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{appts.length}</p>
-            <p className="text-muted-foreground text-xs">Appointments in range</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Completed</CardTitle>
-            <CheckCircle className="text-muted-foreground size-4" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{completed}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Cancelled</CardTitle>
-            <XCircle className="text-muted-foreground size-4" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{cancelled}</p>
-          </CardContent>
-        </Card>
-      </div>
-      <AppointmentsTrendChart title="Bookings per day" description="Total appointments logged each day." data={series} />
-    </section>
+    <DoctorAnalyticsInsights
+      series={series}
+      totals={{
+        scheduled: appts.length,
+        completed,
+        cancelled,
+        pending,
+        confirmed,
+        noShow,
+        uniquePatients: patientCount,
+        completionRate,
+        avgPerDay,
+      }}
+      weekdayData={weekdayData}
+      statusData={statusData}
+    />
   );
 }

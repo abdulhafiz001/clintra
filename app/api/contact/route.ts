@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/api/rate-limit";
 import { serverError, validationError } from "@/lib/api/responses";
+import { getApiScope } from "@/lib/auth/api";
+import { getScopeEntitlements } from "@/lib/billing/entitlements";
 import { sendMail } from "@/lib/email/smtp";
 import { sanitizePlainText } from "@/lib/security/sanitize";
 import { contactFormSchema } from "@/lib/validations/contact";
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "contact-form", 5, 15 * 60_000);
+    const limited = await rateLimit(request, "contact-form", 5, 15 * 60_000);
     if (limited) return limited;
 
     const payload: unknown = await request.json();
@@ -29,7 +31,12 @@ export async function POST(request: Request) {
       return validationError("Contact form is not configured.");
     }
 
-    const subject = `[Clintra contact] ${name}`;
+    // Priority support never blocks a message; it changes how the support
+    // inbox flags it. Anonymous enquiries stay on the standard queue.
+    const scope = await getApiScope();
+    const entitlements = scope ? await getScopeEntitlements(scope) : null;
+    const priority = Boolean(entitlements?.prioritySupport);
+    const subject = `${priority ? "[Clintra priority] " : "[Clintra contact] "}${name}`;
     const html = `
       <p><strong>From:</strong> ${escapeHtml(name)} &lt;${escapeHtml(email)}&gt;</p>
       <p><strong>Message:</strong></p>

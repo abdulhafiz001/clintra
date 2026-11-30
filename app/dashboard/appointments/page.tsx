@@ -1,4 +1,4 @@
-import { ResourceManager } from "@/components/dashboard/ResourceManager";
+import { AppointmentsWorkspace } from "@/components/dashboard/AppointmentsWorkspace";
 import { getTenantScope } from "@/lib/auth/scope";
 import { Appointment } from "@/models/Appointment";
 import { Doctor } from "@/models/Doctor";
@@ -17,6 +17,7 @@ type DoctorOption = {
   _id: object;
   firstName: string;
   lastName: string;
+  appointmentDuration?: number;
 };
 
 export default async function AppointmentsPage() {
@@ -25,7 +26,7 @@ export default async function AppointmentsPage() {
   const [appointments, doctors] = await Promise.all([
     Appointment.find(query).sort({ appointmentDate: 1, startTime: 1 }).lean<AppointmentRow[]>(),
     Doctor.find(scope.clinicId ? { clinicId: scope.clinicId } : scope.doctorId ? { _id: scope.doctorId } : {})
-      .select("_id firstName lastName")
+      .select("_id firstName lastName appointmentDuration")
       .lean<DoctorOption[]>(),
   ]);
   const rows = appointments.map((appointment) => ({
@@ -38,7 +39,7 @@ export default async function AppointmentsPage() {
   }));
 
   return (
-    <ResourceManager
+    <AppointmentsWorkspace
       title="Appointments"
       description="Schedule and track patient appointments."
       endpoint="/api/appointments"
@@ -68,6 +69,11 @@ export default async function AppointmentsPage() {
         { name: "repeatWeeks", label: "Extra weekly copies (0–8)", type: "number" },
         { name: "reason", label: "Reason", type: "textarea" },
       ]}
+      doctors={doctors.map((doctor) => ({
+        id: String(doctor._id),
+        label: `Dr. ${doctor.firstName} ${doctor.lastName}`,
+        duration: doctor.appointmentDuration ?? 30,
+      }))}
     />
   );
 }

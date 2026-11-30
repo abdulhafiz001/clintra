@@ -12,7 +12,7 @@ const resendSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "resend-verification", 3, 60_000);
+    const limited = await rateLimit(request, "resend-verification", 3, 60_000);
 
     if (limited) {
       return limited;
@@ -33,33 +33,22 @@ export async function POST(request: Request) {
     const email = parsed.data.email.toLowerCase().trim();
     const user = await User.findOne({ email });
 
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: "No account exists with this email.", code: "USER_NOT_FOUND" },
-        { status: 404 },
-      );
+    // Always answer the same way: whether the account exists or is already verified is not public.
+    if (user && !user.isEmailVerified) {
+      const verificationToken = randomBytes(32).toString("hex");
+      user.emailVerificationToken = verificationToken;
+      user.emailVerificationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await user.save();
+
+      await sendVerificationEmail({
+        to: email,
+        token: verificationToken,
+      });
     }
-
-    if (user.isEmailVerified) {
-      return NextResponse.json(
-        { success: false, error: "This email is already verified.", code: "ALREADY_VERIFIED" },
-        { status: 409 },
-      );
-    }
-
-    const verificationToken = randomBytes(32).toString("hex");
-    user.emailVerificationToken = verificationToken;
-    user.emailVerificationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await user.save();
-
-    await sendVerificationEmail({
-      to: email,
-      token: verificationToken,
-    });
 
     return NextResponse.json({
       success: true,
-      message: "Verification email sent. Please check your inbox.",
+      message: "If that email needs verification, we have sent a new link. Please check your inbox.",
     });
   } catch (error) {
     const message =

@@ -12,6 +12,10 @@ const userSchema = new Schema(
     emailVerificationExpiry: { type: Date },
     passwordResetToken: { type: String },
     passwordResetExpiry: { type: Date },
+    /** Invited accounts must set a password before they can sign in. */
+    mustChangePassword: { type: Boolean, default: false },
+    passwordSetupToken: { type: String },
+    passwordSetupExpiry: { type: Date },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true },

@@ -1,8 +1,12 @@
 import { z } from "zod";
+import { parseTime } from "@/lib/appointments/slot-time";
 import { MEDICAL_SPECIALTIES, NIGERIAN_STATES, SERVICE_CHIPS } from "@/lib/constants";
 
 const optionalEmail = z.email().optional().or(z.literal(""));
-const time = z.string().regex(/^\d{2}:\d{2}$/, "Use HH:MM time");
+const time = z
+  .string()
+  .regex(/^\d{2}:\d{2}$/, "Use HH:MM time")
+  .refine((value) => parseTime(value) !== null, "Enter a valid time.");
 
 export const availabilitySchema = z.object({
   dayOfWeek: z.coerce.number().min(0).max(6),
@@ -50,14 +54,42 @@ export const clinicOnboardingSchema = z.object({
   website: z.string().url().optional().or(z.literal("")),
 });
 
+const optionalText = z.string().max(2000).optional().or(z.literal(""));
+
 export const patientSchema = z.object({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
   email: optionalEmail,
   phone: z.string().min(10),
-  gender: z.string().optional(),
-  notes: z.string().optional(),
+  dateOfBirth: z.string().optional().or(z.literal("")),
+  gender: optionalText,
+  address: z
+    .object({
+      street: optionalText,
+      city: optionalText,
+      state: optionalText,
+    })
+    .partial()
+    .optional(),
+  bloodGroup: optionalText,
+  genotype: optionalText,
+  allergies: z.array(z.string().trim().min(1)).optional(),
+  emergencyContact: z
+    .object({
+      name: optionalText,
+      phone: optionalText,
+      relationship: optionalText,
+    })
+    .partial()
+    .optional(),
+  medicalHistory: z.array(z.string().trim().min(1)).optional(),
+  notes: z.string().max(8000).optional(),
 });
+
+export const patientUpdateSchema = patientSchema.partial().refine(
+  (value) => Object.keys(value).length > 0,
+  "Provide at least one field to update.",
+);
 
 export const doctorCreateSchema = z.object({
   firstName: z.string().min(2),
@@ -66,6 +98,24 @@ export const doctorCreateSchema = z.object({
   phone: z.string().min(10),
   specialty: z.enum(MEDICAL_SPECIALTIES),
   consultationFee: z.coerce.number().min(0).default(0),
+});
+
+export const doctorUpdateSchema = z.object({
+  firstName: z.string().min(2).optional(),
+  lastName: z.string().min(2).optional(),
+  phone: z.string().min(10).optional(),
+  specialty: z.enum(MEDICAL_SPECIALTIES).optional(),
+  consultationFee: z.coerce.number().min(0).optional(),
+  isActive: z.coerce.boolean().optional(),
+});
+
+export const clinicPublicPageSchema = z.object({
+  description: z.string().max(2000).optional(),
+  logo: z.string().url().optional().or(z.literal("")),
+  coverImage: z.string().url().optional().or(z.literal("")),
+  gallery: z.array(z.string().url()).optional(),
+  mapEmbedUrl: z.string().url().optional().or(z.literal("")),
+  tagline: z.string().max(160).optional().or(z.literal("")),
 });
 
 export const appointmentSchema = z.object({
@@ -104,7 +154,14 @@ export const serviceItemCreateSchema = z.object({
   isActive: z.coerce.boolean().optional(),
 });
 
-export const appointmentStatusPatchSchema = z.object({
-  status: z.enum(["pending", "confirmed", "completed", "cancelled", "no_show"]),
-  notes: z.string().max(8000).optional(),
-});
+export const appointmentStatusPatchSchema = z
+  .object({
+    status: z.enum(["pending", "confirmed", "completed", "cancelled", "no_show"]).optional(),
+    notes: z.string().max(8000).optional(),
+    appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in YYYY-MM-DD format.").optional(),
+    startTime: time.optional(),
+  })
+  .refine(
+    (value) => Boolean(value.status || value.notes || value.appointmentDate || value.startTime),
+    "Provide a status, note, or new date/time.",
+  );

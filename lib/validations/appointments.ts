@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { parseCalendarDate, parseTime } from "@/lib/appointments/slot-time";
+import { nigerianPhoneSchema, optionalEmailSchema } from "@/lib/validations/contact-fields";
 
 export const aiSuggestSchema = z.object({
   doctorId: z.string().min(1),
@@ -9,16 +11,26 @@ export const aiSuggestSchema = z.object({
   }),
 });
 
+const calendarDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in YYYY-MM-DD format.")
+  .refine((value) => parseCalendarDate(value) !== null, "Enter a real date.");
+
+const clockTime = z
+  .string()
+  .regex(/^\d{2}:\d{2}$/, "Use HH:MM time")
+  .refine((value) => parseTime(value) !== null, "Enter a valid time.");
+
 export const publicBookingSchema = z.object({
   doctorId: z.string().min(1),
-  appointmentDate: z.string().min(1),
-  startTime: z.string().min(1),
-  endTime: z.string().min(1),
-  firstName: z.string().min(2),
-  lastName: z.string().min(2),
-  phone: z.string().min(10),
-  email: z.email().optional().or(z.literal("")),
+  appointmentDate: calendarDate,
+  startTime: clockTime,
+  /** Accepted for display continuity but never trusted; the server derives the end time. */
+  endTime: clockTime.optional(),
+  firstName: z.string().trim().min(2, "Enter your first name."),
+  lastName: z.string().trim().min(2, "Enter your last name."),
+  phone: nigerianPhoneSchema,
+  email: optionalEmailSchema,
   reason: z.string().min(4),
   notes: z.string().optional(),
-  isNewPatient: z.boolean(),
 });

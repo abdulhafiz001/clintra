@@ -25,6 +25,7 @@ const patientSchema = new Schema(
     },
     medicalHistory: [{ type: String }],
     notes: String,
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

@@ -1,7 +1,12 @@
 import { DoctorRegistrationForm } from "@/components/auth/DoctorRegistrationForm";
 import { RegistrationShell } from "@/components/shared/RegistrationShell";
+import { resolvePlanKeyForAudience } from "@/lib/plans";
 
-export default function DoctorRegisterPage() {
+type DoctorRegisterPageProps = { searchParams: Promise<{ planKey?: string }> };
+
+export default async function DoctorRegisterPage({ searchParams }: DoctorRegisterPageProps) {
+  const { planKey } = await searchParams;
+
   return (
     <RegistrationShell
       audience="doctor"
@@ -9,7 +14,7 @@ export default function DoctorRegisterPage() {
       title="Create your doctor profile"
       description="Set up your personal account and continue to onboarding after email verification."
     >
-      <DoctorRegistrationForm />
+      <DoctorRegistrationForm selectedPlanKey={resolvePlanKeyForAudience(planKey, "solo")} />
     </RegistrationShell>
   );
 }

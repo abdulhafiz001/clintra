@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { connectToDatabase } from "@/lib/db/connect";
 import { loginSchema } from "@/lib/validations/auth";
@@ -11,6 +11,13 @@ type ClintraUser = {
   role: string;
   isEmailVerified: boolean;
 };
+
+export class CustomAuthError extends CredentialsSignin {
+  constructor(code: string) {
+    super();
+    this.code = code;
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: {
@@ -30,7 +37,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = loginSchema.safeParse(credentials);
 
         if (!parsed.success) {
-          throw new Error("Enter a valid email and password.");
+          throw new CustomAuthError("validation_error");
         }
 
         await connectToDatabase();
@@ -38,21 +45,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await User.findOne({ email: parsed.data.email.toLowerCase().trim() });
 
         if (!user || !user.password) {
-          throw new Error("Invalid email or password.");
+          throw new CustomAuthError("invalid_credentials");
         }
 
         if (!user.isActive) {
-          throw new Error("This account has been disabled.");
+          throw new CustomAuthError("account_disabled");
         }
 
         if (!user.isEmailVerified) {
-          throw new Error("Please verify your email before logging in.");
+          throw new CustomAuthError("email_not_verified");
         }
 
         const passwordMatches = await bcrypt.compare(parsed.data.password, user.password);
 
         if (!passwordMatches) {
-          throw new Error("Invalid email or password.");
+          throw new CustomAuthError("invalid_credentials");
+        }
+
+        if (user.mustChangePassword) {
+          throw new CustomAuthError("password_setup_required");
         }
 
         return {
@@ -65,6 +76,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    redirect({ url, baseUrl }) {
+      // Only allow same-origin destinations. Reject backslashes explicitly
+      // because URL parsers normalize them to slashes in special schemes.
+      if (url.includes("\\")) {
+        return baseUrl;
+      }
+
+      try {
+        const base = new URL(baseUrl);
+        const target = new URL(url, base);
+        return target.origin === base.origin ? target.toString() : baseUrl;
+      } catch {
+        return baseUrl;
+      }
+    },
     jwt({ token, user }) {
       const clintraUser = user as ClintraUser | undefined;
 
@@ -85,4 +111,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
   },
+  secret: process.env.AUTH_SECRET,
 });

@@ -1,7 +1,12 @@
 import { ClinicRegistrationForm } from "@/components/auth/ClinicRegistrationForm";
 import { RegistrationShell } from "@/components/shared/RegistrationShell";
+import { resolvePlanKeyForAudience } from "@/lib/plans";
 
-export default function ClinicRegisterPage() {
+type ClinicRegisterPageProps = { searchParams: Promise<{ planKey?: string }> };
+
+export default async function ClinicRegisterPage({ searchParams }: ClinicRegisterPageProps) {
+  const { planKey } = await searchParams;
+
   return (
     <RegistrationShell
       audience="clinic"
@@ -9,7 +14,7 @@ export default function ClinicRegisterPage() {
       title="Create your clinic account"
       description="Complete the first details now. Email verification and onboarding continue after submission."
     >
-      <ClinicRegistrationForm />
+      <ClinicRegistrationForm selectedPlanKey={resolvePlanKeyForAudience(planKey, "clinic")} />
     </RegistrationShell>
   );
 }

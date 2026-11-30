@@ -24,7 +24,7 @@ export default async function DoctorLandingPageCms() {
       </div>
       <DoctorLandingPageEditor
         initial={JSON.parse(JSON.stringify(settings))}
-        publicProfileUrl={slug ? `${appUrl}/d/${slug}` : `${appUrl}/register/doctor`}
+        publicProfileUrl={slug ? `${appUrl}/doctor/${slug}` : `${appUrl}/register/doctor`}
       />
     </section>
   );

@@ -5,13 +5,14 @@ import { rateLimit } from "@/lib/api/rate-limit";
 import { createUniqueDoctorSlug, getTrialDates } from "@/lib/clinics/slug";
 import { connectToDatabase } from "@/lib/db/connect";
 import { sendVerificationEmail } from "@/lib/email/verification";
+import { resolvePlanKeyForAudience } from "@/lib/plans";
 import { doctorRegistrationSchema } from "@/lib/validations/auth";
 import { Doctor } from "@/models/Doctor";
 import { User } from "@/models/User";
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "doctor-registration", 5, 60_000);
+    const limited = await rateLimit(request, "doctor-registration", 5, 60_000);
 
     if (limited) {
       return limited;
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
       },
       subscriptionPlan: "trial",
       subscriptionStatus: "trial",
+      selectedPlanKey: resolvePlanKeyForAudience(data.planKey, "solo"),
       trialStartDate: trial.start,
       trialEndDate: trial.end,
     });

@@ -14,7 +14,6 @@ import {
   LineChart,
   LogOut,
   Menu,
-  MessageSquare,
   MoreHorizontal,
   Settings,
   Stethoscope,
@@ -25,6 +24,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { DashboardNavIconName, DashboardNavItem } from "@/lib/dashboard/nav";
 import { getRoleRedirectPath } from "@/lib/auth/redirects";
+import { GlobalSearchCommand } from "@/components/dashboard/GlobalSearchCommand";
+import { NotificationBellMenu } from "@/components/dashboard/NotificationBellMenu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -55,7 +56,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { GlobalSearchCommand } from "@/components/dashboard/GlobalSearchCommand";
 
 const NAV_ICON: Record<DashboardNavIconName, LucideIcon> = {
   home: Home,
@@ -132,7 +132,7 @@ export function DashboardLayoutClient({
   role,
   navItems,
   homeHref,
-  unreadNotifications: _unread,
+  unreadNotifications,
 }: Props) {
   const pathname = usePathname();
   const router = useRouter();
@@ -207,51 +207,39 @@ export function DashboardLayoutClient({
         <SidebarRail />
       </Sidebar>
       <SidebarInset>
-        <header className="bg-background sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-2 md:px-4">
-          <SidebarTrigger className="-ml-1" />
-          <div className="text-muted-foreground hidden text-sm font-medium md:block">Dashboard</div>
-          <div className="ml-auto flex flex-1 items-center justify-end gap-2 md:ml-0 md:flex-1 md:justify-center">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-slate-100 bg-white px-3 md:px-5">
+          <SidebarTrigger className="-ml-1 rounded-xl hover:bg-slate-50" />
+          <div className="hidden font-display text-sm font-bold text-slate-800 md:block">Dashboard</div>
+          <div className="ml-auto flex items-center gap-1.5">
             <GlobalSearchCommand />
-          </div>
-          <Badge variant="secondary" className="hidden shrink-0 gap-1 md:inline-flex">
-            <MessageSquare className="size-3" />
-            Trial
-          </Badge>
-          <Link
-            href="/dashboard/notifications"
-            className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "relative md:hidden")}
-            aria-label="Notifications"
-          >
-            <Bell className="size-4" />
-            {_unread > 0 ? (
-              <span className="bg-primary text-primary-foreground absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full text-[9px] font-bold">
-                {_unread > 9 ? "+" : _unread}
-              </span>
-            ) : null}
-          </Link>
-          <DropdownMenu>
-            <DropdownMenuTrigger className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "rounded-full outline-none")}>
-              <Avatar className="size-8">
-                <AvatarFallback className="text-xs">{(email ?? "?").slice(0, 2).toUpperCase()}</AvatarFallback>
-              </Avatar>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium">Account</p>
-                    <p className="text-muted-foreground text-xs truncate">{email}</p>
-                    <Badge variant="outline" className="w-fit text-xs capitalize">
+            <NotificationBellMenu unreadCount={unreadNotifications} />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                  "size-10 rounded-xl outline-none hover:bg-slate-50",
+                )}
+              >
+                <Avatar className="size-8">
+                  <AvatarFallback className="bg-[#00c9a7]/15 text-xs font-bold text-[#00a893]">
+                    {(email ?? "?").slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="font-normal">
+                    <p className="text-sm font-semibold text-slate-900">Your account</p>
+                    <Badge variant="outline" className="mt-2 w-fit border-[#1a6fd4]/20 bg-[#1a6fd4]/5 text-[10px] font-bold capitalize text-[#1a6fd4]">
                       {role.replace(/_/g, " ")}
                     </Badge>
-                  </div>
-                </DropdownMenuLabel>
-              </DropdownMenuGroup>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem onClick={() => router.push(settingsHref)}>
-                  <CreditCard className="size-4" />
-                  Settings
+                  <User className="size-4" />
+                  Profile
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(getRoleRedirectPath(role))}>
                   <User className="size-4" />
@@ -267,6 +255,7 @@ export function DashboardLayoutClient({
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </header>
         <div className="flex flex-1 flex-col gap-4 p-4 pb-20 md:p-6 md:pb-6">{children}</div>
       </SidebarInset>

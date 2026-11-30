@@ -7,7 +7,7 @@ import { Doctor } from "@/models/Doctor";
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "onboarding-doctor", 10, 60_000);
+    const limited = await rateLimit(request, "onboarding-doctor", 10, 60_000);
     if (limited) return limited;
 
     const scope = await getApiScope();

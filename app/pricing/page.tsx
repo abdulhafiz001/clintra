@@ -1,3 +1,4 @@
+import { MarketingPageHero } from "@/components/landing/MarketingPageHero";
 import { PricingCards } from "@/components/landing/PricingCards";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteHeader } from "@/components/landing/SiteHeader";
@@ -6,25 +7,24 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export default function PricingPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#f8fafc]">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="text-sm font-bold uppercase tracking-wide text-teal">Pricing</p>
-          <h1 className="mt-3 font-display text-4xl font-bold text-navy">Simple plans for Nigerian care teams.</h1>
-          <p className="mt-4 text-muted">
-            Start free for 5 days. Choose a plan for your clinic or solo practice when you are ready.
-          </p>
-        </div>
+      <MarketingPageHero
+        eyebrow="Pricing"
+        title="Simple plans for Nigerian care teams"
+        description="Start free for 5 days. Choose a plan for your clinic or solo practice when you are ready."
+        crumbs={[{ label: "Home", href: "/" }, { label: "Pricing" }]}
+      />
+      <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <PricingCards />
 
-        <Card className="mt-16 shadow-card">
+        <Card className="mt-16 rounded-3xl border-slate-100 shadow-sm">
           <CardHeader>
-            <CardTitle className="font-display text-2xl text-navy">Pricing FAQ</CardTitle>
+            <CardTitle className="font-display text-2xl font-extrabold text-[#1a2b5f]">Pricing FAQ</CardTitle>
             <CardDescription>Common questions from clinic owners and solo practitioners.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Accordion className="w-full space-y-3" defaultValue={[]}>
+            <Accordion className="w-full space-y-2">
               {[
                 {
                   q: "Is there a free trial?",
@@ -43,9 +43,15 @@ export default function PricingPage() {
                   a: "Yes — contact us for onboarding blocks, data migration from spreadsheets, and staff training.",
                 },
               ].map((item, i) => (
-                <AccordionItem key={item.q} value={`faq-${i}`} className="rounded-xl border border-border px-4">
-                  <AccordionTrigger className="text-left font-semibold text-navy hover:no-underline">{item.q}</AccordionTrigger>
-                  <AccordionContent className="text-muted text-sm leading-6">{item.a}</AccordionContent>
+                <AccordionItem
+                  key={item.q}
+                  value={`faq-${i}`}
+                  className="rounded-2xl border border-slate-100 bg-[#f8fafc] px-4 data-[state=open]:bg-white"
+                >
+                  <AccordionTrigger className="text-left text-sm font-extrabold text-[#1a2b5f] hover:no-underline">
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm leading-relaxed text-slate-500">{item.a}</AccordionContent>
                 </AccordionItem>
               ))}
             </Accordion>

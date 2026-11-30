@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { Types } from "mongoose";
 import { forbidden, serverError, unauthorized, validationError } from "@/lib/api/responses";
 import { getApiScope } from "@/lib/auth/api";
+import { syncClinicServicesFromOnboarding } from "@/lib/services/sync-onboarding-services";
 import { serviceItemCreateSchema } from "@/lib/validations/dashboard";
 import { ServiceItem } from "@/models/ServiceItem";
 
@@ -10,6 +10,7 @@ export async function GET() {
     const scope = await getApiScope();
     if (!scope) return unauthorized();
     if (scope.clinicId) {
+      await syncClinicServicesFromOnboarding(scope.clinicId);
       const list = await ServiceItem.find({ clinicId: scope.clinicId }).sort({ createdAt: -1 }).lean();
       return NextResponse.json({ success: true, data: list });
     }

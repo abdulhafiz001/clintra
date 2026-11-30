@@ -50,7 +50,7 @@ export const DASHBOARD_NAV: DashboardNavItem[] = [
   { href: "/dashboard/clinic/analytics", label: "Analytics", icon: "chart", roles: ["clinic_admin", "super_admin"] },
   { href: "/dashboard/clinic/landing-page", label: "Public page", icon: "layout", roles: ["clinic_admin", "super_admin"] },
   { href: "/dashboard/clinic/billing", label: "Billing", icon: "credit-card", roles: ["clinic_admin", "super_admin"] },
-  { href: "/dashboard/clinic/settings", label: "Settings", icon: "settings", roles: ["clinic_admin", "super_admin"] },
+  { href: "/dashboard/clinic/settings", label: "Profile", icon: "settings", roles: ["clinic_admin", "super_admin"] },
 
   { href: "/dashboard/doctor", label: "Overview", icon: "home", roles: ["solo_doctor", "clinic_doctor"], mobilePriority: 0 },
   {
@@ -79,7 +79,7 @@ export const DASHBOARD_NAV: DashboardNavItem[] = [
   { href: "/dashboard/doctor/analytics", label: "Analytics", icon: "chart", roles: ["solo_doctor", "clinic_doctor"] },
   { href: "/dashboard/doctor/landing-page", label: "Public page", icon: "layout", roles: ["solo_doctor", "clinic_doctor"] },
   { href: "/dashboard/doctor/billing", label: "Billing", icon: "credit-card", roles: ["solo_doctor", "clinic_doctor"] },
-  { href: "/dashboard/doctor/settings", label: "Settings", icon: "settings", roles: ["solo_doctor", "clinic_doctor"] },
+  { href: "/dashboard/doctor/settings", label: "Profile", icon: "settings", roles: ["solo_doctor", "clinic_doctor"] },
 
   {
     href: "/dashboard/activity",
@@ -95,6 +95,7 @@ export const DASHBOARD_NAV: DashboardNavItem[] = [
   },
   { href: "/dashboard/integrations", label: "Integrations", icon: "wrench", roles: ["clinic_admin", "super_admin", "solo_doctor"] },
   { href: "/dashboard/analytics", label: "Analytics", icon: "chart", roles: ["super_admin"] },
+  { href: "/dashboard/admin", label: "Admin console", icon: "settings", roles: ["super_admin"] },
 ];
 
 export const MOBILE_MORE_ITEM = {

@@ -8,7 +8,7 @@ import { User } from "@/models/User";
 
 export async function POST(request: Request) {
   try {
-    const limited = rateLimit(request, "forgot-password", 5, 15 * 60_000);
+    const limited = await rateLimit(request, "forgot-password", 5, 15 * 60_000);
 
     if (limited) {
       return limited;

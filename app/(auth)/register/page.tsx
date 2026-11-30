@@ -1,8 +1,17 @@
 import Image from "next/image";
 import { Building2, Stethoscope } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
+import { resolvePlanKeyForAudience } from "@/lib/plans";
 
-export default function RegisterPage() {
+type RegisterPageProps = { searchParams: Promise<{ planKey?: string }> };
+
+function withPlanKey(base: string, planKey: string | undefined) {
+  return planKey ? `${base}?planKey=${encodeURIComponent(planKey)}` : base;
+}
+
+export default async function RegisterPage({ searchParams }: RegisterPageProps) {
+  const { planKey } = await searchParams;
+
   return (
     <main className="min-h-screen bg-background px-4 py-6 sm:px-6 lg:px-8">
       <section className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-7xl overflow-hidden rounded-3xl border border-border bg-white shadow-card lg:grid-cols-2">
@@ -51,7 +60,7 @@ export default function RegisterPage() {
                 </span>
               ))}
             </div>
-            <ButtonLink className="mt-6 w-full" href="/register/clinic">
+            <ButtonLink className="mt-6 w-full" href={withPlanKey("/register/clinic", resolvePlanKeyForAudience(planKey, "clinic"))}>
               Continue as Clinic
             </ButtonLink>
           </article>
@@ -72,7 +81,7 @@ export default function RegisterPage() {
                 </span>
               ))}
             </div>
-            <ButtonLink className="mt-6 w-full" href="/register/doctor" variant="secondary">
+            <ButtonLink className="mt-6 w-full" href={withPlanKey("/register/doctor", resolvePlanKeyForAudience(planKey, "solo"))} variant="secondary">
               Continue as Doctor
             </ButtonLink>
           </article>

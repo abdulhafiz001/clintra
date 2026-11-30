@@ -17,6 +17,13 @@ export const BRAND = {
   appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "https://clintra.com",
 } as const;
 
+/** Public contact details. Empty values hide the link rather than showing a dead "#". */
+export const CONTACT = {
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "",
+  phone: process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() || "",
+  whatsappUrl: process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "",
+} as const;
+
 export const NIGERIAN_STATES = [
   "Abia",
   "Adamawa",

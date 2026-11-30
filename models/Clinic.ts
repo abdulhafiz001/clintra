@@ -41,6 +41,7 @@ const clinicSchema = new Schema(
     onboardingAnswers: { type: Schema.Types.Mixed, default: {} },
     subscriptionPlan: { type: String, default: "trial" },
     subscriptionStatus: { type: String, default: "trial" },
+    selectedPlanKey: String,
     trialStartDate: Date,
     trialEndDate: Date,
     subscriptionExpiry: Date,
@@ -49,6 +50,13 @@ const clinicSchema = new Schema(
     isVerified: { type: Boolean, default: false },
     isSuspended: { type: Boolean, default: false },
     landingPageSettings: { type: Schema.Types.Mixed, default: {} },
+    notificationPreferences: {
+      emailBooking: { type: Boolean, default: true },
+      emailCancellation: { type: Boolean, default: true },
+      emailReminder: { type: Boolean, default: true },
+      smsBooking: { type: Boolean, default: false },
+      smsReminder: { type: Boolean, default: false },
+    },
   },
   { timestamps: true },
 );

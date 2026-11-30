@@ -16,7 +16,7 @@ type DrawerModalProps = {
   onClose: () => void;
   title: string;
   description?: string;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   children: ReactNode;
   footer?: ReactNode;
 };
@@ -25,6 +25,7 @@ const sizeMap = {
   sm: "sm:max-w-[360px]",
   md: "sm:max-w-[480px]",
   lg: "sm:max-w-[600px]",
+  xl: "sm:max-w-[720px]",
 };
 
 export function DrawerModal({
