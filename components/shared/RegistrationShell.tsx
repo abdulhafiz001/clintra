@@ -113,7 +113,7 @@ export function RegistrationShell({
           <div className="mb-8 flex items-center justify-between gap-4 lg:hidden">
             <Link className="flex items-center gap-2.5 group" href="/">
               <div className="bg-[#0f172a] rounded-xl p-1.5">
-                <Image src="/images/clintra-logo-no-bg.png" alt="Clintra logo" width={28} height={22} />
+                <Image src="/images/clintra-logo-no-bg.png" alt="Clintra logo" width={28} height={22} style={{ height: "auto" }} />
               </div>
               <span className="font-display text-navy text-lg font-bold tracking-tight">Clintra</span>
             </Link>
